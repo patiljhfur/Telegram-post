@@ -1,20 +1,25 @@
-import os, json, urllib.request, urllib.error
+import os, json, html, urllib.request, urllib.error
 import xml.etree.ElementTree as ET
 from datetime import datetime, timedelta, timezone
 from email.utils import parsedate_to_datetime
 
 FEEDS = [
-  "https://news.google.com/rss/search?q=sarkari+naukri+vacancy+when:7d&hl=en-IN&gl=IN&ceid=IN:en",
-  "https://news.google.com/rss/search?q=nagpur+jobs+vacancy+when:7d&hl=en-IN&gl=IN&ceid=IN:en",
+  "https://news.google.com/rss/search?q=sarkari+naukri+vacancy+when:1d&hl=en-IN&gl=IN&ceid=IN:en",
+  "https://news.google.com/rss/search?q=nagpur+jobs+vacancy+when:1d&hl=en-IN&gl=IN&ceid=IN:en",
 ]
 MAX_POSTS = 5
-HOURS = 168
+HOURS = 24
 
 BOT_TOKEN = os.environ["BOT_TOKEN"].strip()
 CHAT_ID = os.environ["CHAT_ID"].strip()
 
 def send(text):
-  data = json.dumps({"chat_id": CHAT_ID, "text": text}).encode()
+  data = json.dumps({
+    "chat_id": CHAT_ID,
+    "text": text,
+    "parse_mode": "HTML",
+    "disable_web_page_preview": True
+  }).encode()
   req = urllib.request.Request(
     f"https://api.telegram.org/bot{BOT_TOKEN}/sendMessage",
     data=data, headers={"Content-Type": "application/json"})
@@ -23,7 +28,6 @@ def send(text):
     print("sent ok")
   except urllib.error.HTTPError as e:
     print("TELEGRAM ERROR:", e.code, e.read().decode())
-    print("CHAT_ID length:", len(CHAT_ID), "starts with:", CHAT_ID[:2])
     raise SystemExit(1)
 
 cutoff = datetime.now(timezone.utc) - timedelta(hours=HOURS)
@@ -50,7 +54,9 @@ for url in FEEDS:
     jobs.append((title, link))
 
 for title, link in jobs[:MAX_POSTS]:
-  send(f"🆕 Latest Job Update\n\n{title}\n\n🔗 Details: {link}")
+  t = html.escape(title)
+  l = html.escape(link, quote=True)
+  send(f'🆕 <b>Latest Job Update</b>\n\n{t}\n\n👉 <a href="{l}">Details yahan dekho</a>')
 
 if not jobs:
   print("No new jobs found")
