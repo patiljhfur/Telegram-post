@@ -6,9 +6,9 @@ BOT_TOKEN = os.environ["BOT_TOKEN"].strip()
 CHAT_ID = os.environ["CHAT_ID"].strip()
 
 # (keywords, city). Har search = 1 API request
-SEARCHES = [("fresher", "Nagpur")]
+SEARCHES = [("fresher", "India")]
 MAX_POSTS = 5
-DAYS = 2
+DAYS = 7
 
 QUALS = ["10th", "12th", "ITI", "Diploma", "Graduate", "Graduation",
          "B.Tech", "B.E", "B.Com", "B.Sc", "BBA", "BCA", "MBA", "MCA",
