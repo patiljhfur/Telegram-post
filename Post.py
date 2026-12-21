@@ -1,25 +1,44 @@
-import os, json, html, urllib.request, urllib.error
-import xml.etree.ElementTree as ET
-from datetime import datetime, timedelta, timezone
-from email.utils import parsedate_to_datetime
+import os, json, html, re, urllib.request, urllib.error
+from datetime import datetime, timedelta
 
-FEEDS = [
-  "https://news.google.com/rss/search?q=sarkari+naukri+vacancy+when:1d&hl=en-IN&gl=IN&ceid=IN:en",
-  "https://news.google.com/rss/search?q=nagpur+jobs+vacancy+when:1d&hl=en-IN&gl=IN&ceid=IN:en",
-]
-MAX_POSTS = 5
-HOURS = 24
-
+KEY = os.environ["JOOBLE_KEY"].strip()
 BOT_TOKEN = os.environ["BOT_TOKEN"].strip()
 CHAT_ID = os.environ["CHAT_ID"].strip()
 
+# (keywords, city). Har search = 1 API request
+SEARCHES = [("fresher", "Nagpur")]
+MAX_POSTS = 5
+DAYS = 2
+
+QUALS = ["10th", "12th", "ITI", "Diploma", "Graduate", "Graduation",
+         "B.Tech", "B.E", "B.Com", "B.Sc", "BBA", "BCA", "MBA", "MCA",
+         "M.Tech", "M.Sc", "Post Graduate"]
+
+def clean(s):
+  s = html.unescape(re.sub(r"<[^>]+>", " ", s or ""))
+  return re.sub(r"\s+", " ", s).strip()
+
+def fetch(what, where):
+  body = json.dumps({"keywords": what, "location": where, "page": "1"}).encode()
+  req = urllib.request.Request(
+    f"https://jooble.org/api/{KEY}", data=body,
+    headers={"Content-Type": "application/json", "User-Agent": "Mozilla/5.0"})
+  return json.loads(urllib.request.urlopen(req, timeout=30).read()).get("jobs", [])
+
+def fresh(j):
+  try:
+    d = datetime.strptime(j.get("updated", "")[:10], "%Y-%m-%d")
+    return d >= datetime.utcnow() - timedelta(days=DAYS)
+  except Exception:
+    return True
+
+def qualification(text):
+  found = [q for q in QUALS if re.search(r"\b" + re.escape(q) + r"\b", text, re.I)]
+  return ", ".join(found[:3]) if found else "Not mentioned"
+
 def send(text):
-  data = json.dumps({
-    "chat_id": CHAT_ID,
-    "text": text,
-    "parse_mode": "HTML",
-    "disable_web_page_preview": True
-  }).encode()
+  data = json.dumps({"chat_id": CHAT_ID, "text": text, "parse_mode": "HTML",
+                     "disable_web_page_preview": True}).encode()
   req = urllib.request.Request(
     f"https://api.telegram.org/bot{BOT_TOKEN}/sendMessage",
     data=data, headers={"Content-Type": "application/json"})
@@ -30,33 +49,34 @@ def send(text):
     print("TELEGRAM ERROR:", e.code, e.read().decode())
     raise SystemExit(1)
 
-cutoff = datetime.now(timezone.utc) - timedelta(hours=HOURS)
 seen, jobs = set(), []
-
-for url in FEEDS:
+for what, where in SEARCHES:
   try:
-    root = ET.fromstring(urllib.request.urlopen(url, timeout=30).read())
-  except Exception as e:
-    print("feed error:", e)
-    continue
-  for item in root.iter("item"):
-    title = (item.findtext("title") or "").strip()
-    link = (item.findtext("link") or "").strip()
-    pub = item.findtext("pubDate")
-    if not title or title in seen:
-      continue
-    try:
-      if pub and parsedate_to_datetime(pub) < cutoff:
+    for j in fetch(what, where):
+      key = j.get("id") or j.get("link")
+      if key in seen or not fresh(j):
         continue
-    except Exception:
-      pass
-    seen.add(title)
-    jobs.append((title, link))
+      seen.add(key)
+      jobs.append(j)
+  except Exception as e:
+    print("jooble error:", e)
 
-for title, link in jobs[:MAX_POSTS]:
-  t = html.escape(title)
-  l = html.escape(link, quote=True)
-  send(f'🆕 <b>Latest Job Update</b>\n\n{t}\n\n👉 <a href="{l}">Details yahan dekho</a>')
+esc = lambda s: html.escape(str(s or "").strip())
+
+for j in jobs[:MAX_POSTS]:
+  desc = clean(j.get("snippet"))
+  role = desc[:160] + ("..." if len(desc) > 160 else "")
+  text = (
+    "🆕 <b>Job Alert</b>\n\n"
+    f"💼 <b>Post:</b> {esc(clean(j.get('title')))}\n"
+    f"🏢 <b>Company:</b> {esc(j.get('company')) or 'Not mentioned'}\n"
+    f"📍 <b>City:</b> {esc(j.get('location')) or 'Not mentioned'}\n"
+    f"🎓 <b>Qualification:</b> {esc(qualification(desc))}\n"
+    f"💰 <b>CTC:</b> {esc(j.get('salary')) or 'Not mentioned'}\n"
+    f"🛠 <b>Role:</b> {esc(role)}\n\n"
+    f'👉 <a href="{html.escape(j.get("link", ""), quote=True)}">Apply yahan karo</a>'
+  )
+  send(text)
 
 if not jobs:
   print("No new jobs found")
