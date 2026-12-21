@@ -5,7 +5,9 @@ from email.utils import parsedate_to_datetime
 
 FEEDS = [
   "https://news.google.com/rss/search?q=sarkari+naukri+vacancy+when:7d&hl=en-IN&gl=IN&ceid=IN:en",
-  "https://news.google.com/rss/search?q=nagpur+jobs+vacancy+when:7d&hl=en-IN&gl=IN&ceid=IN:en",
+  "https://news.google.com/rss/search?q=government+job+recruitment+india+when:7d&hl=en-IN&gl=IN&ceid=IN:en",
+  "https://news.google.com/rss/search?q=railway+bank+ssc+upsc+recruitment+when:7d&hl=en-IN&gl=IN&ceid=IN:en",
+  "https://news.google.com/rss/search?q=bharti+notification+when:7d&hl=hi&gl=IN&ceid=IN:hi",
 ]
 MAX_POSTS = 5
 
