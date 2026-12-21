@@ -4,8 +4,8 @@ from datetime import datetime, timedelta, timezone
 from email.utils import parsedate_to_datetime
 
 FEEDS = [
-  "https://news.google.com/rss/search?q=sarkari+naukri+vacancy+when:1d&hl=en-IN&gl=IN&ceid=IN:en",
-  "https://news.google.com/rss/search?q=nagpur+jobs+vacancy+when:1d&hl=en-IN&gl=IN&ceid=IN:en",
+  "https://news.google.com/rss/search?q=sarkari+naukri+vacancy+when:7d&hl=en-IN&gl=IN&ceid=IN:en",
+  "https://news.google.com/rss/search?q=nagpur+jobs+vacancy+when:7d&hl=en-IN&gl=IN&ceid=IN:en",
 ]
 MAX_POSTS = 5
 
@@ -16,7 +16,7 @@ def send(text):
     data=data, headers={"Content-Type": "application/json"})
   urllib.request.urlopen(req)
 
-cutoff = datetime.now(timezone.utc) - timedelta(hours=24)
+cutoff = datetime.now(timezone.utc) - timedelta(hours=168)
 seen, jobs = set(), []
 
 for url in FEEDS:
